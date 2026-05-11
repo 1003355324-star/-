@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>לעוף על המיליון - בטיחות ברשת</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;700;800&display=swap');
+        
+        body {
+            font-family: 'Assistant', sans-serif;
+            background: radial-gradient(circle, #1e3a8a 0%, #020617 100%);
+            color: white;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .money-list-item.active {
+            background-color: #f59e0b;
+            color: black;
+            font-weight: 800;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.5);
+        }
+
+        .option-btn {
+            background: linear-gradient(to right, #1e3a8a, #3b82f6);
+            border: 2px solid #60a5fa;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: #fbbf24;
+            transform: translateY(-2px);
+            background: linear-gradient(to right, #2563eb, #60a5fa);
+        }
+
+        .option-btn.correct {
+            background: linear-gradient(to right, #059669, #10b981) !important;
+            border-color: #34d399 !important;
+        }
+
+        .option-btn.wrong {
+            background: linear-gradient(to right, #dc2626, #ef4444) !important;
+            border-color: #f87171 !important;
+            opacity: 0.7;
+        }
+
+        .diamond-shape {
+            clip-path: polygon(5% 0%, 95% 0%, 100% 50%, 95% 100%, 5% 100%, 0% 50%);
+        }
+
+        .lifeline-btn:disabled {
+            filter: grayscale(1);
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4">
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="text-center max-w-lg bg-slate-900/80 p-8 rounded-3xl border-4 border-blue-500 shadow-2xl z-10">
+        <h1 class="text-4xl md:text-5xl font-black mb-6 text-yellow-400 drop-shadow-lg">לעוף על המיליון</h1>
+        <h2 class="text-2xl font-bold mb-4 text-blue-200">מהדורת בטיחות ברשת</h2>
+        <p class="text-lg text-gray-300 mb-8 leading-relaxed">
+            בכל משחק יופיעו 10 שאלות שונות מתוך המאגר שלנו.<br>
+            האם תצליחו לזכות במיליון?
+        </p>
+        <button onclick="initGame()" class="bg-yellow-500 text-blue-950 px-12 py-4 rounded-full font-black text-2xl hover:bg-yellow-400 transition transform hover:scale-110 shadow-xl">משחק חדש!</button>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="gameScreen" class="hidden w-full max-w-6xl grid grid-cols-1 lg:grid-cols-4 gap-6 items-start z-10">
+        
+        <!-- Sidebar: Money Progress -->
+        <div class="hidden lg:flex flex-col gap-2 bg-slate-900/60 p-4 rounded-2xl border-2 border-blue-900/50 order-2 lg:order-1">
+            <h3 class="text-center text-yellow-500 font-bold mb-2 italic underline">סולם המיליון</h3>
+            <div id="moneyList" class="flex flex-col-reverse gap-1"></div>
+        </div>
+
+        <!-- Main Game Area -->
+        <div class="lg:col-span-3 space-y-8 order-1 lg:order-2">
+            
+            <!-- Header: Lifelines & Status -->
+            <div class="flex justify-between items-center bg-slate-800/50 p-4 rounded-2xl border border-blue-500/30">
+                <div class="flex gap-3">
+                    <button id="btn5050" onclick="use5050()" class="lifeline-btn bg-blue-700 p-2 rounded-full w-12 h-12 font-bold border-2 border-blue-400 hover:bg-blue-600 transition shadow-lg text-sm">50:50</button>
+                    <button id="btnPhone" onclick="usePhone()" class="lifeline-btn bg-blue-700 p-2 rounded-full w-12 h-12 font-bold border-2 border-blue-400 hover:bg-blue-600 transition shadow-lg">📞</button>
+                    <button id="btnAudience" onclick="useAudience()" class="lifeline-btn bg-blue-700 p-2 rounded-full w-12 h-12 font-bold border-2 border-blue-400 hover:bg-blue-600 transition shadow-lg">👥</button>
+                </div>
+                <button onclick="location.reload()" class="bg-red-900/50 hover:bg-red-700 text-white text-xs px-3 py-1 rounded-lg border border-red-500 transition">משחק חדש 🔄</button>
+                <div class="text-left">
+                    <p class="text-xs text-blue-300">פרס נוכחי</p>
+                    <p id="currentPrize" class="text-xl font-black text-yellow-400">₪ 0</p>
+                </div>
+            </div>
+
+            <!-- Question Area -->
+            <div class="relative bg-slate-900/80 p-8 rounded-3xl border-x-4 border-blue-500 shadow-inner min-h-[160px] flex items-center justify-center diamond-shape">
+                <h2 id="questionText" class="text-lg md:text-2xl font-bold text-center leading-tight"></h2>
+            </div>
+
+            <!-- Options Grid -->
+            <div id="optionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+    </div>
+
+    <!-- Modal for Feedback & Lifelines -->
+    <div id="messageModal" class="hidden fixed inset-0 bg-black/95 flex items-center justify-center z-50 p-4">
+        <div id="modalContent" class="bg-slate-900 border-4 border-blue-500 rounded-3xl p-8 max-w-md w-full text-center shadow-2xl">
+            <div id="modalIcon" class="text-6xl mb-4"></div>
+            <h2 id="modalTitle" class="text-2xl font-bold mb-4"></h2>
+            <p id="modalBody" class="text-lg mb-8 text-blue-100 leading-relaxed text-right"></p>
+            <button id="modalActionBtn" class="bg-yellow-500 text-blue-900 px-8 py-3 rounded-xl font-black hover:bg-yellow-400 transition w-full shadow-lg"></button>
+        </div>
+    </div>
+
+    <!-- End Screen -->
+    <div id="endScreen" class="hidden text-center max-w-lg bg-slate-900/90 p-10 rounded-3xl border-8 border-yellow-500 shadow-2xl z-20">
+        <div class="text-8xl mb-6">👑</div>
+        <h1 class="text-4xl font-black mb-4 text-white">הגעתם למיליון!</h1>
+        <p class="text-xl mb-8 text-blue-200">אתם מומחים אמיתיים לבטיחות ברשת.</p>
+        <button onclick="location.reload()" class="bg-white text-blue-900 px-10 py-4 rounded-full font-black text-xl hover:bg-gray-200 transition shadow-xl">משחק חדש עם שאלות נוספות</button>
+    </div>
+
+    <script>
+        // מאגר שאלות מורחב (20 שאלות)
+        const masterQuestions = [
+            { q: "מישהו שאתם לא מכירים מבקש את השם המלא ושם בית הספר שלכם בצאט. מה תעשו?", options: ["אתן לו, הוא נשמע נחמד.", "אספר לו רק את שם העיר.", "לא אגיד כלום ואספר מיד למבוגר.", "אמציא פרטים שקריים."], correct: 2, explanation: "פרטים אישיים הם סודיים ברשת!" },
+            { q: "ראיתם סרטון ביוטיוב שמפחיד אתכם. מה עושים?", options: ["סוגרים את המסך ומספרים למבוגר.", "ממשיכים לצפות.", "שולחים לחברים.", "מחפשים סרטון מפחיד יותר."], correct: 0, explanation: "מרגישים לא נעים? עוצרים ומספרים למבוגר." },
+            { q: "קיבלתם הודעה: 'זכיתם באייפון 15 חינם! לחצו כאן'. מה תעשו?", options: ["אלחץ מהר!", "אשלח לכל המשפחה.", "אמחק ולא אלחץ.", "אכתוב תודה."], correct: 2, explanation: "אין מתנות חינם ברשת, זה בדרך כלל וירוס." },
+            { q: "מהי סיסמה חזקה באמת?", options: ["123456", "השם שלי.", "מילה עם מספרים וסימנים (כמו Apple55!).", "תאריך הלידה שלי."], correct: 2, explanation: "סיסמה טובה היא כמו מנעול חזק." },
+            { q: "חבר רוצה להעלות תמונה מביכה שלכם לקבוצה. מה הכלל?", options: ["מותר לו.", "הוא חייב לבקש רשות ואם אסרב - אסור לו.", "זה בסדר אם זה בצחוק.", "מותר אם הוא גם בתמונה."], correct: 1, explanation: "הפרטיות שלכם היא בזכותכם בלבד." },
+            { q: "הודעה קופצת אומרת: 'המחשב בסיכון! לחץ לתיקון'. מה עושים?", options: ["לוחץ מיד.", "מכבה מהחשמל.", "קורא למבוגר ולא לוחץ.", "מנסה לתקן לבד."], correct: 2, explanation: "הודעות קופצות הן לרוב ניסיונות פריצה." },
+            { q: "רוצים להוריד משחק חדש. ממי מבקשים רשות?", options: ["מהחבר הכי טוב.", "לא צריך רשות.", "מההורים או מבוגר אחראי.", "אחליט לבד."], correct: 2, explanation: "מבוגר יכול לבדוק אם המשחק בטוח עבורכם." },
+            { q: "מישהו מהמשחק מבקש לפתוח מצלמה. מה תעשו?", options: ["אפתח.", "אסרב ואספר להורים.", "אפתח רק לשנייה.", "אכסה את הפנים ואפתח."], correct: 1, explanation: "לא פותחים מצלמה לאנשים זרים באינטרנט!" },
+            { q: "ראיתם שמעליבים ילד בקבוצת הווטסאפ. מה תעשו?", options: ["אצחק גם.", "אהיה בשקט.", "אנסה לעזור לו ואספר למבוגר.", "אצא מהקבוצה בשקט."], correct: 2, explanation: "חבר טוב מגן על חבריו גם ברשת." },
+            { q: "מה הכי חשוב לזכור בגלישה?", options: ["שאפשר לעשות הכל.", "שעל כל דבר מוזר מספרים למבוגר.", "שהכל נכון באינטרנט.", "שצריך להיות הכי מהיר."], correct: 1, explanation: "המבוגרים הם הכתובת לכל בעיה ברשת." },
+            { q: "מישהו שפגשתם ברשת מציע להיפגש איתכם בפארק. מה תעשו?", options: ["אלך בסתר.", "אלך עם חבר.", "אסרב מיד ואדווח להורים.", "אבקש ממנו כסף קודם."], correct: 2, explanation: "לעולם לא נפגשים עם זרים מהאינטרנט ללא ליווי מבוגר." },
+            { q: "קיבלתם קישור להורדת משחק פופולרי בחינם מאתר לא מוכר. מה תעשו?", options: ["אוריד מיד.", "אבדוק עם ההורים קודם.", "אשלח לחברים.", "אוריד בטאבלט של אחותי."], correct: 1, explanation: "אתרים לא מוכרים עלולים להכיל תוכנות ריגול." },
+            { q: "חבר ביקש את הסיסמה שלכם כדי לעלות לכם שלב במשחק. מה תעשו?", options: ["אתן לו, הוא חבר שלי.", "לא אתן, סיסמה היא אישית וסודית.", "אתן ואחליף אותה מחר.", "אבקש את הסיסמה שלו בתמורה."], correct: 1, explanation: "סיסמה לא נותנים לאף אחד, גם לא לחברים טובים." },
+            { q: "אפליקציה פשוטה של פנס מבקשת גישה לאנשי הקשר ולמיקום שלכם. מה תעשו?", options: ["אישור.", "לא אאשר ואמחק את האפליקציה.", "אאשר רק לשעה.", "אשאל את המורה."], correct: 1, explanation: "בקשות גישה מיותרות הן סימן לאפליקציה שעוקבת אחריכם." },
+            { q: "קיבלתם הודעה מחבר שכותב 'אני שונא אותך' אבל זה לא נראה כמו הסגנון שלו. מה תעשו?", options: ["אקלל אותו בחזרה.", "אחסום אותו.", "אתקשר אליו לוודא אם מישהו פרץ לו לחשבון.", "אבכה."], correct: 2, explanation: "לפעמים חשבונות נפרצים, כדאי לוודא מול החבר באמצעי אחר." },
+            { q: "איזה סוג מידע בטוח לשתף באינטרנט?", options: ["כתובת מגורים.", "תחביבים כלליים (כמו 'אני אוהב לצייר').", "מספר טלפון.", "מתי ההורים לא בבית."], correct: 1, explanation: "מידע כללי שלא מזהה אתכם אישית הוא בטוח יותר." },
+            { q: "המורה ביקשה להצטרף לזום הכיתתי. האם זה בטוח?", options: ["כן, זה חלק מהלימודים.", "לא, המורה היא זרה.", "רק אם אמא לידי.", "רק אם אני עם מצלמה סגורה."], correct: 0, explanation: "פעילויות מבית הספר עם צוות מוכר הן בטוחות." },
+            { q: "מישהו שלח לכם תמונה של עצמו וביקש שתשלחו תמונה שלכם בתחתונים. מה תעשו?", options: ["אשלח, הוא שלח קודם.", "אחסום אותו מיד ואספר להורים.", "אשלח תמונה של חבר.", "אכתוב לו שזה לא יפה."], correct: 1, explanation: "זו פנייה פוגענית ומסוכנת - חייבים לדווח למבוגר מיד." },
+            { q: "מצאתם אתר שמבקש שתמלאו שאלון כדי לדעת 'איזו דמות אתם'. האתר מבקש מייל וסיסמה. מה תעשו?", options: ["אמלא הכל.", "לא אתן פרטים אישיים בשביל שאלון כזה.", "אמציא מייל.", "אתן את המייל של אבא."], correct: 1, explanation: "שאלונים כאלו הם לעיתים דרך לגניבת פרטי חשבון." },
+            { q: "האם מותר לפרסם סרטון של מישהו אחר רוקד מבלי לשאול אותו?", options: ["כן, זה מצחיק.", "לא, זו פגיעה בפרטיות שלו.", "רק אם יש לסרטון הרבה לייקים.", "רק אם הוא רוקד יפה."], correct: 1, explanation: "כבוד לאחר מתחיל בבקשת רשות לפני פרסום." }
+        ];
+
+        let gameQuestions = [];
+        let currentLevel = 0;
+        let lifelines = { fiftyFifty: true, phone: true, audience: true };
+        const moneyStakes = ["₪ 500", "₪ 1,000", "₪ 5,000", "₪ 10,000", "₪ 25,000", "₪ 50,000", "₪ 100,000", "₪ 250,000", "₪ 500,000", "₪ 1,000,000"];
+
+        function initGame() {
+            // בחירת 10 שאלות אקראיות מהמאגר
+            gameQuestions = [...masterQuestions].sort(() => Math.random() - 0.5).slice(0, 10);
+            currentLevel = 0;
+            lifelines = { fiftyFifty: true, phone: true, audience: true };
+            
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('endScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            
+            // איפוס גלגלי הצלה
+            ['btn5050', 'btnPhone', 'btnAudience'].forEach(id => {
+                const btn = document.getElementById(id);
+                btn.disabled = false;
+            });
+
+            setupMoneyList();
+            loadQuestion();
+        }
+
+        function setupMoneyList() {
+            const list = document.getElementById('moneyList');
+            list.innerHTML = '';
+            moneyStakes.forEach((stake, index) => {
+                const item = document.createElement('div');
+                item.className = "money-list-item p-2 rounded-lg text-right border border-blue-800 transition-all text-sm";
+                item.id = `stake-${index}`;
+                item.innerHTML = `<span class="text-blue-400 ml-2">${index + 1}</span> ${stake}`;
+                list.appendChild(item);
+            });
+        }
+
+        function loadQuestion() {
+            const qData = gameQuestions[currentLevel];
+            document.getElementById('questionText').innerText = qData.q;
+            
+            // עדכון סולם הכסף
+            moneyStakes.forEach((_, idx) => document.getElementById(`stake-${idx}`).classList.remove('active'));
+            document.getElementById(`stake-${currentLevel}`).classList.add('active');
+            
+            const grid = document.getElementById('optionsGrid');
+            grid.innerHTML = '';
+            
+            qData.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn diamond-shape text-right p-4 pr-12 font-bold text-base md:text-lg min-h-[60px]";
+                btn.innerHTML = `<span class="text-yellow-400 absolute right-4">${['א','ב','ג','ד'][idx]}:</span> ${opt}`;
+                btn.onclick = () => checkAnswer(idx);
+                btn.id = `opt-${idx}`;
+                grid.appendChild(btn);
+            });
+
+            document.getElementById('currentPrize').innerText = currentLevel === 0 ? "₪ 0" : moneyStakes[currentLevel-1];
+        }
+
+        function checkAnswer(selectedIdx) {
+            const correctIdx = gameQuestions[currentLevel].correct;
+            const buttons = document.querySelectorAll('.option-btn');
+            buttons.forEach(b => b.disabled = true);
+
+            if (selectedIdx === correctIdx) {
+                document.getElementById(`opt-${selectedIdx}`).classList.add('correct');
+                setTimeout(() => showFeedback(true, gameQuestions[currentLevel].explanation), 600);
+            } else {
+                document.getElementById(`opt-${selectedIdx}`).classList.add('wrong');
+                setTimeout(() => showFeedback(false, "זה לא הכי בטוח. בואו נחשוב: " + gameQuestions[currentLevel].explanation), 600);
+            }
+        }
+
+        function showFeedback(isCorrect, text) {
+            const modal = document.getElementById('messageModal');
+            document.getElementById('modalIcon').innerText = isCorrect ? "🌟" : "💡";
+            document.getElementById('modalTitle').innerText = isCorrect ? "נכון מאוד!" : "טיפ בטיחות";
+            document.getElementById('modalBody').innerText = text;
+            
+            const btn = document.getElementById('modalActionBtn');
+            btn.innerText = isCorrect ? (currentLevel === 9 ? "לפרס הגדול!" : "לשאלה הבאה") : "נסו שוב";
+            
+            btn.onclick = () => {
+                modal.classList.add('hidden');
+                if (isCorrect) {
+                    if (currentLevel === 9) endGame();
+                    else { currentLevel++; loadQuestion(); }
+                } else {
+                    const buttons = document.querySelectorAll('.option-btn');
+                    buttons.forEach(b => { b.disabled = false; b.classList.remove('wrong'); });
+                }
+            };
+            modal.classList.remove('hidden');
+            if(isCorrect) confetti({ particleCount: 80, spread: 60, origin: { y: 0.7 } });
+        }
+
+        function use5050() {
+            if (!lifelines.fiftyFifty) return;
+            const correctIdx = gameQuestions[currentLevel].correct;
+            let indices = [0, 1, 2, 3].filter(i => i !== correctIdx).sort(() => Math.random() - 0.5).slice(0, 2);
+            indices.forEach(idx => {
+                const btn = document.getElementById(`opt-${idx}`);
+                if(btn) btn.style.visibility = 'hidden';
+            });
+            lifelines.fiftyFifty = false;
+            document.getElementById('btn5050').disabled = true;
+        }
+
+        function usePhone() {
+            if (!lifelines.phone) return;
+            const options = ['א','ב','ג','ד'];
+            const correctIdx = gameQuestions[currentLevel].correct;
+            showModal("📞", "חבר טלפוני", `המבוגר אומר: "אני חושב שהתשובה היא ${options[correctIdx]}, תמיד עדיף להיזהר!"`);
+            lifelines.phone = false;
+            document.getElementById('btnPhone').disabled = true;
+        }
+
+        function useAudience() {
+            if (!lifelines.audience) return;
+            const options = ['א','ב','ג','ד'];
+            const correctIdx = gameQuestions[currentLevel].correct;
+            let results = [10, 5, 8, 7];
+            results[correctIdx] = 70;
+            let resStr = results.map((r, i) => `${options[i]}: ${r}%`).join(" | ");
+            showModal("👥", "עזרת הקהל", `הקהל חושב:\n${resStr}`);
+            lifelines.audience = false;
+            document.getElementById('btnAudience').disabled = true;
+        }
+
+        function showModal(icon, title, body) {
+            const modal = document.getElementById('messageModal');
+            document.getElementById('modalIcon').innerText = icon;
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalBody').innerText = body;
+            document.getElementById('modalActionBtn').innerText = "הבנתי!";
+            document.getElementById('modalActionBtn').onclick = () => modal.classList.add('hidden');
+            modal.classList.remove('hidden');
+        }
+
+        function endGame() {
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('endScreen').classList.remove('hidden');
+            confetti({ particleCount: 200, spread: 100, origin: { y: 0.6 } });
+        }
+    </script>
+</body>
+</html>
